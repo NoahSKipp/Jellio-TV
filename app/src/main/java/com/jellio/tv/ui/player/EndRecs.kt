@@ -18,6 +18,39 @@ internal const val END_RECS_LIMIT = 12
 // How long a card stays focused before its backdrop and overview show.
 internal const val END_RECS_PREVIEW_DELAY_MS = 5000L
 
+// An episode counts as finished for good once its premiere is this old.
+internal const val END_RECS_OLD_DAYS = 120L
+
+private const val DAY_MS = 86_400_000L
+
+// Epoch millis of the yyyy-MM-dd start of a Jellyfin date, or null.
+internal fun premiereMillis(date: String?): Long? {
+    val parts = date?.take(10)?.split("-") ?: return null
+    if (parts.size != 3) return null
+    val (y, m, d) = parts.map { it.toIntOrNull() ?: return null }
+    val cal = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"))
+    cal.clear()
+    cal.set(y, m - 1, d)
+    return cal.timeInMillis
+}
+
+// Whether the end screen may offer "More like this": a movie, or the last
+// episode of a series that is over. Ended status wins; without a status the
+// episode must be old. A continuing series never qualifies.
+internal fun endRecsQualify(
+    type: String?,
+    seriesStatus: String?,
+    hasNextEpisode: Boolean,
+    premiereDate: String?,
+    nowMs: Long,
+): Boolean {
+    if (type != "Episode") return true
+    if (hasNextEpisode) return false
+    if (!seriesStatus.isNullOrBlank()) return seriesStatus.equals("Ended", ignoreCase = true)
+    val premiere = premiereMillis(premiereDate) ?: return false
+    return nowMs - premiere > END_RECS_OLD_DAYS * DAY_MS
+}
+
 // An episode is recommended from its series, anything else from itself.
 internal fun recommendationSourceId(itemId: String, type: String?, seriesId: String?): String =
     if (type == "Episode" && !seriesId.isNullOrBlank()) seriesId else itemId

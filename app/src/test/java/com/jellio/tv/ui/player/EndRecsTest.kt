@@ -68,4 +68,29 @@ class EndRecsTest {
         assertEquals("c", previewRec(recs, 2)?.itemId)
         assertNull(previewRec(recs, 9))
     }
+
+    private val now = premiereMillis("2026-11-28")!!
+
+    @Test fun movieAlwaysQualifies() {
+        assertEquals(true, endRecsQualify("Movie", null, false, null, now))
+    }
+
+    @Test fun endedSeriesWithoutNextQualifies() {
+        assertEquals(true, endRecsQualify("Episode", "Ended", false, "2026-11-01T00:00:00.0000000Z", now))
+        assertEquals(true, endRecsQualify("Episode", "ended", false, null, now))
+    }
+
+    @Test fun continuingSeriesNeverQualifies() {
+        assertEquals(false, endRecsQualify("Episode", "Continuing", false, "2015-01-01T00:00:00.0000000Z", now))
+    }
+
+    @Test fun nextEpisodeBlocksEvenWhenEnded() {
+        assertEquals(false, endRecsQualify("Episode", "Ended", true, "2015-01-01", now))
+    }
+
+    @Test fun missingStatusFallsBackToEpisodeAge() {
+        assertEquals(true, endRecsQualify("Episode", null, false, "2025-01-01T00:00:00.0000000Z", now))
+        assertEquals(false, endRecsQualify("Episode", null, false, "2026-10-01T00:00:00.0000000Z", now))
+        assertEquals(false, endRecsQualify("Episode", " ", false, null, now))
+    }
 }
