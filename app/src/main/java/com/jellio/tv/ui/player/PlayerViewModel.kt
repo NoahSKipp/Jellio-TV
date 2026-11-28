@@ -434,6 +434,7 @@ class PlayerViewModel @Inject constructor(
             hasCreditedRealWatch = false
             hasCheckedPreviousEpisodes = false
             hasPrewarmedNextEpisode = false
+            _uiState.value = _uiState.value.copy(recommendations = emptyList())
             currentItem = null
             lastReportedDurationSeconds = 0.0
         }
@@ -594,13 +595,21 @@ class PlayerViewModel @Inject constructor(
                 // Children of this load: a newer load or leaving cancels them.
                 if (item.Type == "Episode") {
                     launch {
+                        // The series (cached) is fetched alongside the next-episode check.
+                        val seriesRequest = item.SeriesId?.let { sid ->
+                            async { catching { repository.getItemDetails(session.userId, sid) }.getOrNull() }
+                        }
                         val next = catching { repository.getNextEpisode(session.userId, item) }.getOrNull()
                         if (next != null) {
-                            _uiState.value = _uiState.value.copy(upNextInfo = buildUpNextInfo(session, next))
+                            _uiState.value = _uiState.value.copy(upNextInfo = buildUpNextInfo(session, next), recommendations = emptyList())
                             // The stream list is cheap: warm it as soon as the next episode is known.
                             repository.prefetchStreams(next.Id)
                         } else {
-                            loadRecommendations(session, item)
+                            val series = seriesRequest?.await()
+                            // No series answer: stay quiet rather than guess.
+                            if (series != null && endRecsQualify("Episode", series.Status, false, item.PremiereDate, System.currentTimeMillis())) {
+                                loadRecommendations(session, item)
+                            }
                         }
                     }
                     launch {

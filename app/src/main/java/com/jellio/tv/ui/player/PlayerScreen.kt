@@ -61,6 +61,13 @@ fun PlayerScreen(
     DisposableEffect(Unit) {
         onDispose { prebuiltPlayer.release() }
     }
+    // Warm the end screen row's posters while the title plays.
+    LaunchedEffect(uiState.recommendations) {
+        val loader = coil3.SingletonImageLoader.get(context)
+        uiState.recommendations.take(8).forEach { rec ->
+            rec.posterUrl?.let { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build()) }
+        }
+    }
     val frameRateActivity = context as? android.app.Activity
     LaunchedEffect(uiState.videoFrameRate) {
         val fps = uiState.videoFrameRate
