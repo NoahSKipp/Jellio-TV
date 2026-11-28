@@ -937,6 +937,14 @@ internal fun PlayerSurface(
         controlsVisible = false
     }
 
+    // Long pause: stop the same way as Back so the server session ends.
+    LaunchedEffect(pausedByViewer, interaction) {
+        if (!pausedByViewer) return@LaunchedEffect
+        val since = System.currentTimeMillis()
+        delay(PAUSED_EXIT_LIMIT_MS)
+        if (shouldExitAfterPause(since, System.currentTimeMillis())) onBack()
+    }
+
     val activeSkipState by remember(skipSegments) { derivedStateOf { activeSkipSegment(skipSegments, positionMs / 1000.0) } }
     val activeSkip = activeSkipState
     // screens/player.js: a dismissed prompt stays away until a different
