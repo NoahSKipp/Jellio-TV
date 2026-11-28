@@ -104,6 +104,23 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "1.4.0",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.4.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.AutoAwesome, "Recommendations Only When a Show Is Over", "The More like this row after a title now appears only when a movie or a series that has ended is finished. A show that is still airing no longer shows it after its latest episode."),
+            ChangelogFeature(Icons.Filled.Speed, "Ready When the Credits Roll", "The suggestions and their posters are prepared while you watch, so the row is already there at the end instead of loading in."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "1.3.0",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.3.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.AutoAwesome, "More Like This After You Finish", "When a movie or a series ends with nothing to play next, a row of recommendations slides up from the bottom with the first one selected. Rest on a title for a few seconds and the background changes to its artwork. Suggestions come from TMDB first, including titles you do not have yet, with Jellyfin's similar titles as a fallback."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.2.8",
         title = "What's New in Jellio TV",
         subtitle = "Version 1.2.8",
