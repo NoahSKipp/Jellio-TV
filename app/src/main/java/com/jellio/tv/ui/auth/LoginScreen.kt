@@ -86,7 +86,7 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
     BackHandler(enabled = uiState.mode == LoginMode.MANUAL && uiState.canReturnToProfiles) {
         viewModel.backToProfiles()
     }
-    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN) {
+    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN || uiState.mode == LoginMode.FORGOT_URL) {
         viewModel.cancelForgotPassword()
     }
     BackHandler(enabled = uiState.mode == LoginMode.QUICK_CONNECT) {
@@ -124,6 +124,10 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
             LoginMode.FORGOT_PIN -> ForgotPinForm(
                 uiState = uiState,
                 onSubmit = { pin, newPassword, confirmPassword -> viewModel.redeemPasswordReset(pin, newPassword, confirmPassword) },
+            )
+            LoginMode.FORGOT_URL -> ForgotUrlPanel(
+                url = uiState.forgotPasswordUrl.orEmpty(),
+                onBack = { viewModel.cancelForgotPassword() },
             )
             LoginMode.QUICK_CONNECT -> QuickConnectForm(
                 uiState = uiState,
@@ -567,6 +571,33 @@ private fun ManualLoginForm(
             Text(text = string("auth_forgot_password"), modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
     }
+}
+
+@Composable
+private fun ForgotUrlPanel(url: String, onBack: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    Column(
+        modifier = Modifier.width(520.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_url_title"), style = MaterialTheme.typography.titleLarge)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_url_hint"), color = JellioTextSecondary)
+        Spacer(modifier = Modifier.height(24.dp))
+        com.jellio.tv.ui.live.QrCode(url, Modifier.size(260.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = url, color = JellioTextSecondary, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Spacer(modifier = Modifier.height(24.dp))
+        Surface(
+            onClick = onBack,
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(999.dp)),
+            colors = com.jellio.tv.ui.common.primaryButtonColors(),
+            modifier = Modifier.focusRequester(focus),
+        ) {
+            Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_url_back"), modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 @Composable

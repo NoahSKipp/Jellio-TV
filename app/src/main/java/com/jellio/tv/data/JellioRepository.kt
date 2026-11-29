@@ -295,6 +295,15 @@ class JellioRepository @Inject constructor(
         return api.getPublicUsers()
     }
 
+    // The plugin's admin-set recovery address, or null (unset, old plugin, any failure).
+    suspend fun getForgotPasswordUrl(): String? = try {
+        val body = api.getJellioAuthConfig().string()
+        val map = com.squareup.moshi.Moshi.Builder().build().adapter(Map::class.java).fromJson(body)
+        forgotPasswordUrlFrom(map)
+    } catch (err: Exception) {
+        null
+    }
+
     suspend fun quickSignIn(serverAddress: String, userId: String): LoginResult {
         val normalized = com.jellio.tv.di.normalizeServerAddress(serverAddress)
         val entry = rememberedUsersStore.getRememberedUsers(normalized)[userId]

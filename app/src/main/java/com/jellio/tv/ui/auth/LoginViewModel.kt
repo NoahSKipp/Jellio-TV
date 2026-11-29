@@ -16,7 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
-enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, QUICK_CONNECT }
+enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, FORGOT_URL, QUICK_CONNECT }
 
 data class RememberedProfile(val userId: String, val name: String, val primaryImageTag: String?, val accessToken: String? = null)
 
@@ -35,6 +35,7 @@ data class LoginUiState(
     val isRequestingReset: Boolean = false,
     val isRedeemingReset: Boolean = false,
     val resetStatus: String? = null,
+    val forgotPasswordUrl: String? = null,
 )
 
 @HiltViewModel
@@ -44,8 +45,22 @@ class LoginViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    private var forgotUrlServer: String? = null
+    private var forgotUrl: String? = null
+
     fun start() {
         loadProfiles(_uiState.value.serverAddress)
+    }
+
+    // Once per server address; never blocks the screen, failures stay silent.
+    private fun loadForgotUrl(serverAddress: String) {
+        if (forgotUrlServer == serverAddress) return
+        forgotUrlServer = serverAddress
+        forgotUrl = null
+        viewModelScope.launch {
+            val url = repository.getForgotPasswordUrl()
+            if (forgotUrlServer == serverAddress) forgotUrl = url
+        }
     }
 
     private fun loadProfiles(knownServerAddress: String) {
@@ -73,6 +88,7 @@ class LoginViewModel @Inject constructor(
             val rememberedIds = liveRemembered.map { it.userId }.toSet()
             val publicOnly = publicUsers.filter { it.Id !in rememberedIds }
 
+            loadForgotUrl(serverAddress)
             val handoff = LoginHandoff.take()
             val notice = LoginHandoff.takeNotice()
             _uiState.value = if (handoff != null) {
@@ -175,6 +191,11 @@ class LoginViewModel @Inject constructor(
     }
 
     fun showForgotPassword(prefillUsername: String) {
+        val url = forgotUrl
+        if (url != null) {
+            _uiState.value = _uiState.value.copy(mode = LoginMode.FORGOT_URL, forgotPasswordUrl = url, forgotPasswordUsername = prefillUsername)
+            return
+        }
         _uiState.value = _uiState.value.copy(
             mode = LoginMode.FORGOT_USERNAME,
             forgotPasswordUsername = prefillUsername,

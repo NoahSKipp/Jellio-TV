@@ -48,7 +48,7 @@ internal fun encodeQr(text: String): BitMatrix? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun QrCode(text: String, modifier: Modifier = Modifier) {
+internal fun QrCode(text: String, modifier: Modifier = Modifier) {
     val matrix = remember(text) { encodeQr(text) } ?: return
     Canvas(modifier = modifier.background(Color.White)) {
         val cell = size.minDimension / matrix.width

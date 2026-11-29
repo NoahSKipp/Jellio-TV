@@ -54,6 +54,10 @@ interface JellyfinApi {
     @GET("Users/Public")
     suspend fun getPublicUsers(): List<UserDto>
 
+    // Anonymous; older plugins answer 404.
+    @GET("Jellio/auth/config")
+    suspend fun getJellioAuthConfig(): ResponseBody
+
     @GET("Users/{userId}")
     suspend fun getUserWithToken(
         @Query("ApiKey") token: String,
