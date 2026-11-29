@@ -104,6 +104,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "1.5.0",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.5.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.PlayCircle, "Paused Videos Close Themselves", "A video left paused for an hour now closes on its own and your place is saved. The server no longer keeps a session open for days when the TV is switched off, and the next time you press play you get a fresh session."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.4.0",
         title = "What's New in Jellio TV",
         subtitle = "Version 1.4.0",
