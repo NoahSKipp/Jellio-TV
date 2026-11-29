@@ -104,6 +104,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "1.6.0",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.6.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Key, "Forgot Password With a QR Code", "If your server admin has set a Forgot password address, Forgot password now shows a QR code you scan with your phone to reset your password there. Without one, Jellyfin's reset code works as before."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.5.0",
         title = "What's New in Jellio TV",
         subtitle = "Version 1.5.0",
