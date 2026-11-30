@@ -67,6 +67,13 @@ interface JellyfinApi {
         @Header("Authorization") authorization: String,
     ): UserDto
 
+    // The same check with the credentials only in the Authorization header, like the web app.
+    @GET("Users/{userId}")
+    suspend fun getUserWithAuth(
+        @Path("userId") userId: String,
+        @Header("Authorization") authorization: String,
+    ): UserDto
+
     // Raw JSON so a configuration update can send back every field it
     // does not change: the server replaces the whole configuration.
     @GET("Users/{userId}")

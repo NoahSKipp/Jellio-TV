@@ -317,7 +317,13 @@ class JellioRepository @Inject constructor(
                 com.jellio.tv.data.network.APP_VERSION,
                 entry.accessToken,
             )
-            val user = api.getUserWithToken(entry.accessToken, userId, authorization)
+            val user = try {
+                api.getUserWithAuth(userId, authorization)
+            } catch (err: java.io.IOException) {
+                // One more try for a dropped connection, like the web app.
+                kotlinx.coroutines.delay(500)
+                api.getUserWithAuth(userId, authorization)
+            }
             clearCache()
             sessionManager.saveSession(normalized, entry.accessToken, user.Id, user.Name)
             rememberUser(normalized, user.Id, entry.accessToken, user.Name, user.PrimaryImageTag)
@@ -328,10 +334,19 @@ class JellioRepository @Inject constructor(
                 rememberedUsersStore.forgetUser(normalized, userId)
                 LoginResult.Failure(LoginFailure.SAVED_SIGNIN_EXPIRED)
             } else {
+                android.util.Log.w("JellioSwitch", "quick sign in: server answered ${err.code()}")
                 LoginResult.Failure(LoginFailure.SWITCH_PROFILE_ERROR)
             }
         } catch (err: Exception) {
-            LoginResult.Failure(LoginFailure.SERVER_TRY_AGAIN)
+            // The class name only: it says which step failed without printing addresses or tokens.
+            android.util.Log.w("JellioSwitch", "quick sign in failed: ${err.javaClass.name}")
+            LoginResult.Failure(
+                when (err) {
+                    is java.io.IOException -> LoginFailure.SERVER_TRY_AGAIN
+                    is com.squareup.moshi.JsonDataException, is com.squareup.moshi.JsonEncodingException -> LoginFailure.INVALID_USER_RESPONSE
+                    else -> LoginFailure.SWITCH_PROFILE_ERROR
+                },
+            )
         }
     }
 
