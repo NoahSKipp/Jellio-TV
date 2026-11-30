@@ -31,7 +31,7 @@ android {
         applicationId = "com.jellio.tv"
         minSdk = 24
         targetSdk = 36
-        versionName = "1.6.0"
+        versionName = "1.7.0"
         versionCode = versionCodeOf(versionName!!)
     }
 
