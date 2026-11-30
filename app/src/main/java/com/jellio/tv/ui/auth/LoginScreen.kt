@@ -86,7 +86,7 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
     BackHandler(enabled = uiState.mode == LoginMode.MANUAL && uiState.canReturnToProfiles) {
         viewModel.backToProfiles()
     }
-    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN || uiState.mode == LoginMode.FORGOT_URL) {
+    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN || uiState.mode == LoginMode.FORGOT_URL || uiState.mode == LoginMode.FORGOT_EMAIL_SENT) {
         viewModel.cancelForgotPassword()
     }
     BackHandler(enabled = uiState.mode == LoginMode.QUICK_CONNECT) {
@@ -127,6 +127,9 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
             )
             LoginMode.FORGOT_URL -> ForgotUrlPanel(
                 url = uiState.forgotPasswordUrl.orEmpty(),
+                onBack = { viewModel.cancelForgotPassword() },
+            )
+            LoginMode.FORGOT_EMAIL_SENT -> ForgotEmailSentPanel(
                 onBack = { viewModel.cancelForgotPassword() },
             )
             LoginMode.QUICK_CONNECT -> QuickConnectForm(
@@ -595,6 +598,29 @@ private fun ForgotUrlPanel(url: String, onBack: () -> Unit) {
             modifier = Modifier.focusRequester(focus),
         ) {
             Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_url_back"), modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+@Composable
+private fun ForgotEmailSentPanel(onBack: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    Column(
+        modifier = Modifier.width(520.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_email_title"), style = MaterialTheme.typography.titleLarge)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_email_hint"), color = JellioTextSecondary)
+        Spacer(modifier = Modifier.height(24.dp))
+        Surface(
+            onClick = onBack,
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(999.dp)),
+            colors = com.jellio.tv.ui.common.primaryButtonColors(),
+            modifier = Modifier.focusRequester(focus),
+        ) {
+            Text(text = com.jellio.tv.data.i18n.Strings.get("auth_forgot_email_back"), modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

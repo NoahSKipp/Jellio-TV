@@ -21,3 +21,36 @@ fun forgotPasswordUrlFrom(config: Map<*, *>?): String? {
     val entry = config.entries.firstOrNull { (it.key as? String).equals("forgotPasswordUrl", ignoreCase = true) }
     return sanitizeForgotPasswordUrl(entry?.value as? String)
 }
+
+enum class ForgotPasswordMode { CODE, EMAIL }
+
+// Unknown, blank or missing values mean the reset-code flow.
+fun parseForgotPasswordMode(raw: String?): ForgotPasswordMode =
+    if (raw?.trim().equals("email", ignoreCase = true)) ForgotPasswordMode.EMAIL else ForgotPasswordMode.CODE
+
+fun forgotPasswordModeFrom(config: Map<*, *>?): ForgotPasswordMode {
+    if (config == null) return ForgotPasswordMode.CODE
+    val entry = config.entries.firstOrNull { (it.key as? String).equals("forgotPasswordMode", ignoreCase = true) }
+    return parseForgotPasswordMode(entry?.value as? String)
+}
+
+data class ForgotPasswordConfig(
+    val url: String? = null,
+    val mode: ForgotPasswordMode = ForgotPasswordMode.CODE,
+)
+
+fun forgotPasswordConfigFrom(config: Map<*, *>?): ForgotPasswordConfig =
+    ForgotPasswordConfig(forgotPasswordUrlFrom(config), forgotPasswordModeFrom(config))
+
+enum class ForgotPasswordFlow { QR_URL, EMAIL, CODE }
+
+// A configured URL always wins over the mode.
+fun forgotPasswordFlowFor(config: ForgotPasswordConfig?): ForgotPasswordFlow = when {
+    config == null -> ForgotPasswordFlow.CODE
+    config.url != null -> ForgotPasswordFlow.QR_URL
+    config.mode == ForgotPasswordMode.EMAIL -> ForgotPasswordFlow.EMAIL
+    else -> ForgotPasswordFlow.CODE
+}
+
+// In email mode a 4xx must look the same as success so account existence is not revealed.
+fun isNeutralResetStatus(httpCode: Int): Boolean = httpCode in 400..499

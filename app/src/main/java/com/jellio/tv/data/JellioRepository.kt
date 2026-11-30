@@ -295,13 +295,13 @@ class JellioRepository @Inject constructor(
         return api.getPublicUsers()
     }
 
-    // The plugin's admin-set recovery address, or null (unset, old plugin, any failure).
-    suspend fun getForgotPasswordUrl(): String? = try {
+    // The plugin's recovery settings; defaults (no URL, code mode) on any failure.
+    suspend fun getForgotPasswordConfig(): ForgotPasswordConfig = try {
         val body = api.getJellioAuthConfig().string()
         val map = com.squareup.moshi.Moshi.Builder().build().adapter(Map::class.java).fromJson(body)
-        forgotPasswordUrlFrom(map)
+        forgotPasswordConfigFrom(map)
     } catch (err: Exception) {
-        null
+        ForgotPasswordConfig()
     }
 
     suspend fun quickSignIn(serverAddress: String, userId: String): LoginResult {
@@ -341,11 +341,13 @@ class JellioRepository @Inject constructor(
     fun bannerUrl(serverAddress: String, accessToken: String, userId: String): String =
         imageUrls.bannerUrl(serverAddress, accessToken, userId)
 
-    suspend fun requestPasswordReset(serverAddress: String, username: String): Boolean {
+    suspend fun requestPasswordReset(serverAddress: String, username: String, neutralOnClientError: Boolean = false): Boolean {
         sessionManager.saveServerAddress(serverAddress)
         return try {
             api.requestPasswordReset(ForgotPasswordRequest(username))
             true
+        } catch (err: retrofit2.HttpException) {
+            neutralOnClientError && isNeutralResetStatus(err.code())
         } catch (err: Exception) {
             false
         }

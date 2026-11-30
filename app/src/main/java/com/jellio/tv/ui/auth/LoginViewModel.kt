@@ -2,7 +2,10 @@ package com.jellio.tv.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jellio.tv.data.ForgotPasswordConfig
+import com.jellio.tv.data.ForgotPasswordFlow
 import com.jellio.tv.data.JellioRepository
+import com.jellio.tv.data.forgotPasswordFlowFor
 import com.jellio.tv.data.LoginFailure
 import com.jellio.tv.data.LoginResult
 import com.jellio.tv.data.loginFailureOf
@@ -16,7 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
-enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, FORGOT_URL, QUICK_CONNECT }
+enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, FORGOT_URL, FORGOT_EMAIL_SENT, QUICK_CONNECT }
 
 data class RememberedProfile(val userId: String, val name: String, val primaryImageTag: String?, val accessToken: String? = null)
 
@@ -46,7 +49,7 @@ class LoginViewModel @Inject constructor(
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     private var forgotUrlServer: String? = null
-    private var forgotUrl: String? = null
+    private var forgotConfig: ForgotPasswordConfig? = null
 
     fun start() {
         loadProfiles(_uiState.value.serverAddress)
@@ -56,10 +59,10 @@ class LoginViewModel @Inject constructor(
     private fun loadForgotUrl(serverAddress: String) {
         if (forgotUrlServer == serverAddress) return
         forgotUrlServer = serverAddress
-        forgotUrl = null
+        forgotConfig = null
         viewModelScope.launch {
-            val url = repository.getForgotPasswordUrl()
-            if (forgotUrlServer == serverAddress) forgotUrl = url
+            val config = repository.getForgotPasswordConfig()
+            if (forgotUrlServer == serverAddress) forgotConfig = config
         }
     }
 
@@ -191,8 +194,8 @@ class LoginViewModel @Inject constructor(
     }
 
     fun showForgotPassword(prefillUsername: String) {
-        val url = forgotUrl
-        if (url != null) {
+        val url = forgotConfig?.url
+        if (forgotPasswordFlowFor(forgotConfig) == ForgotPasswordFlow.QR_URL && url != null) {
             _uiState.value = _uiState.value.copy(mode = LoginMode.FORGOT_URL, forgotPasswordUrl = url, forgotPasswordUsername = prefillUsername)
             return
         }
@@ -210,8 +213,16 @@ class LoginViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isRequestingReset = true, resetStatus = com.jellio.tv.data.i18n.Strings.get("auth_sending"))
-            val ok = repository.requestPasswordReset(_uiState.value.serverAddress, username)
-            _uiState.value = if (ok) {
+            val emailMode = forgotPasswordFlowFor(forgotConfig) == ForgotPasswordFlow.EMAIL
+            val ok = repository.requestPasswordReset(_uiState.value.serverAddress, username, neutralOnClientError = emailMode)
+            _uiState.value = if (ok && emailMode) {
+                _uiState.value.copy(
+                    mode = LoginMode.FORGOT_EMAIL_SENT,
+                    forgotPasswordUsername = username,
+                    isRequestingReset = false,
+                    resetStatus = null,
+                )
+            } else if (ok) {
                 _uiState.value.copy(
                     mode = LoginMode.FORGOT_PIN,
                     forgotPasswordUsername = username,

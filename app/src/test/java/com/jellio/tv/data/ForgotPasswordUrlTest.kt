@@ -37,4 +37,40 @@ class ForgotPasswordUrlTest {
         assertNull(forgotPasswordUrlFrom(mapOf("forgotPasswordUrl" to 5)))
         assertNull(forgotPasswordUrlFrom(mapOf("forgotPasswordUrl" to "mailto:a@b.c")))
     }
+
+    @Test fun modeParsesBothCasingsAndDefaultsToCode() {
+        assertEquals(ForgotPasswordMode.EMAIL, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to "email")))
+        assertEquals(ForgotPasswordMode.EMAIL, forgotPasswordModeFrom(mapOf("ForgotPasswordMode" to "EMAIL")))
+        assertEquals(ForgotPasswordMode.EMAIL, forgotPasswordModeFrom(mapOf("forgotpasswordmode" to " Email ")))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to "code")))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to "sms")))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to "")))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to 5)))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(mapOf("forgotPasswordMode" to null)))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(emptyMap<String, Any?>()))
+        assertEquals(ForgotPasswordMode.CODE, forgotPasswordModeFrom(null))
+    }
+
+    @Test fun configCarriesUrlAndMode() {
+        val c = forgotPasswordConfigFrom(mapOf("ForgotPasswordUrl" to "https://a.com/x", "ForgotPasswordMode" to "email"))
+        assertEquals("https://a.com/x", c.url)
+        assertEquals(ForgotPasswordMode.EMAIL, c.mode)
+        assertEquals(ForgotPasswordConfig(), forgotPasswordConfigFrom(null))
+    }
+
+    @Test fun flowPrecedence() {
+        val url = "https://a.com/x"
+        assertEquals(ForgotPasswordFlow.QR_URL, forgotPasswordFlowFor(ForgotPasswordConfig(url, ForgotPasswordMode.EMAIL)))
+        assertEquals(ForgotPasswordFlow.QR_URL, forgotPasswordFlowFor(ForgotPasswordConfig(url, ForgotPasswordMode.CODE)))
+        assertEquals(ForgotPasswordFlow.EMAIL, forgotPasswordFlowFor(ForgotPasswordConfig(null, ForgotPasswordMode.EMAIL)))
+        assertEquals(ForgotPasswordFlow.CODE, forgotPasswordFlowFor(ForgotPasswordConfig(null, ForgotPasswordMode.CODE)))
+        assertEquals(ForgotPasswordFlow.CODE, forgotPasswordFlowFor(null))
+    }
+
+    @Test fun neutralStatusIsClientErrorsOnly() {
+        assertEquals(true, isNeutralResetStatus(400))
+        assertEquals(true, isNeutralResetStatus(404))
+        assertEquals(false, isNeutralResetStatus(500))
+        assertEquals(false, isNeutralResetStatus(200))
+    }
 }
