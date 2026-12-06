@@ -106,4 +106,5 @@ data class PlayerUiState(
     val switchingTo: String? = null,
     val switchingLoaded: Boolean = false,
     val toastId: Long = 0L,
+    val hasCreditedRealWatch: Boolean = false,
 )

@@ -398,6 +398,7 @@ class PlayerViewModel @Inject constructor(
         loadedItemId = null
         failingOver = false
         forceTranscodeActive = false
+        playbackReportedActive = false
         _failover.value = null
     }
 
@@ -432,6 +433,7 @@ class PlayerViewModel @Inject constructor(
             forceTranscodeActive = false
             _failover.value = null
             hasCreditedRealWatch = false
+            playbackReportedActive = false
             hasCheckedPreviousEpisodes = false
             hasPrewarmedNextEpisode = false
             _uiState.value = _uiState.value.copy(recommendations = emptyList())
@@ -840,11 +842,13 @@ class PlayerViewModel @Inject constructor(
                     audioStreamIndex = _uiState.value.selectedAudioStreamIndex,
                 )
                 val subtitleTracks = subtitleTracksFor(id, target)
+                hasCreditedRealWatch = false
                 _uiState.value = _uiState.value.copy(
                     streamUrl = target.streamUrl,
                     mediaSourceId = target.mediaSource.Id,
                     startPositionTicks = target.startPositionTicks,
                     resumePercent = null,
+                    hasCreditedRealWatch = false,
                     // Start over keeps the subtitles that were on.
                     selectedSubtitleIndex = _uiState.value.selectedSubtitleIndex?.takeIf { index ->
                         subtitleTracks.any { it.streamIndex == index && it.isTextBased }
@@ -1197,6 +1201,7 @@ class PlayerViewModel @Inject constructor(
 
     fun reportStart(positionTicks: Long) {
         val id = itemId ?: return
+        playbackReportedActive = true
         currentSource?.let { BadStreams.unmark(id, it) }
         val sourceId = uiState.value.mediaSourceId
         viewModelScope.launch { repository.reportPlaybackStart(id, sourceId, positionTicks) }
@@ -1204,6 +1209,7 @@ class PlayerViewModel @Inject constructor(
 
     fun reportProgress(positionTicks: Long, isPaused: Boolean) {
         val id = itemId ?: return
+        if (!playbackReportedActive) return
         if (!hasCheckedPreviousEpisodes && positionTicks >= 50_000_000L) {
             hasCheckedPreviousEpisodes = true
             val session = playbackSession
@@ -1274,6 +1280,7 @@ class PlayerViewModel @Inject constructor(
 
     fun reportStopped(positionTicks: Long) {
         val id = itemId ?: return
+        playbackReportedActive = false
         val reportedPositionTicks = if (hasCreditedRealWatch) 0 else positionTicks
         // Not viewModelScope: the player is usually closing, and the Google TV
         // row should catch up even when the viewer leaves for the launcher.
@@ -1285,11 +1292,13 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private var playbackReportedActive = false
     private var hasCreditedRealWatch = false
 
     fun markRealWatchComplete() {
         if (hasCreditedRealWatch) return
         hasCreditedRealWatch = true
+        _uiState.value = _uiState.value.copy(hasCreditedRealWatch = true)
         val id = itemId ?: return
         val userId = playbackSession?.userId ?: return
         viewModelScope.launch { catching { repository.creditRealWatch(id) } }

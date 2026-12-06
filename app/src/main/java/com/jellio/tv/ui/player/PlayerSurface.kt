@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -96,6 +99,7 @@ internal fun PlayerSurface(
     onUpNextShown: () -> Unit = {},
     onReportProgress: (Long, Boolean) -> Unit,
     onReportStopped: (Long) -> Unit,
+    hasCreditedRealWatch: Boolean = false,
     onMarkRealWatchComplete: () -> Unit,
     onReportRealDuration: (Double) -> Unit,
     onSelectSubtitle: (SubtitleTrackUiState?, Long) -> Unit,
@@ -515,18 +519,48 @@ internal fun PlayerSurface(
     var showEpisodesPanel by remember { mutableStateOf(false) }
     var showReactMenu by remember { mutableStateOf(false) }
     var hasReportedStart by remember(player) { mutableStateOf(false) }
+    var hasReportedStop by remember(player) { mutableStateOf(false) }
     var hasEverReportedStart by remember { mutableStateOf(false) }
+    var isBackgrounded by remember { mutableStateOf(false) }
     val currentHasReportedStart by androidx.compose.runtime.rememberUpdatedState(hasEverReportedStart)
+    val currentHasReportedStop by androidx.compose.runtime.rememberUpdatedState(hasReportedStop)
+    val currentHasCreditedRealWatch by androidx.compose.runtime.rememberUpdatedState(hasCreditedRealWatch)
+    val currentOnReportStart by androidx.compose.runtime.rememberUpdatedState(onReportStart)
     val currentOnReportStopped by androidx.compose.runtime.rememberUpdatedState(onReportStopped)
+    val currentOnMarkRealWatchComplete by androidx.compose.runtime.rememberUpdatedState(onMarkRealWatchComplete)
+    val currentOnReportRealDuration by androidx.compose.runtime.rememberUpdatedState(onReportRealDuration)
     // positionMs is read here, not in composition, so its 500 ms ticks don't
     // recompose the player. The player's own dispose runs first and stores
     // the final position.
     DisposableEffect(Unit) {
         onDispose {
-            if (currentHasReportedStart) {
-                currentOnReportStopped(positionMs * TICKS_PER_MS)
+            if (shouldReportStop(currentHasReportedStart, currentHasReportedStop)) {
+                currentOnReportStopped(stopPositionTicks(positionMs, currentHasCreditedRealWatch))
             }
         }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    isBackgrounded = true
+                    player.pause()
+                    if (shouldReportStop(hasReportedStart || hasEverReportedStart, hasReportedStop)) {
+                        val stopMs = if (hasReportedStart) realPositionMs() else positionMs
+                        hasReportedStop = true
+                        hasEverReportedStart = false
+                        currentOnReportStopped(stopPositionTicks(stopMs, currentHasCreditedRealWatch))
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    isBackgrounded = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var seekedToResume by remember(player) { mutableStateOf(directPlay && startPositionTicks > 0) }
     var loadedSideloadedSubtitleIndex by remember(player) { mutableStateOf(activeSideloadedTrack?.streamIndex) }
@@ -631,6 +665,12 @@ internal fun PlayerSurface(
             }
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                if (shouldReportResumeStart(playing, hasReportedStop, isEnded, isBackgrounded)) {
+                    hasReportedStop = false
+                    hasReportedStart = true
+                    hasEverReportedStart = true
+                    currentOnReportStart(realPositionMs() * TICKS_PER_MS)
+                }
                 if (playing && currentSwitchingTo != null && currentSwitchingLoaded) {
                     currentSwitchSettled()
                 }
@@ -662,9 +702,20 @@ internal fun PlayerSurface(
                 if (state == Player.STATE_READY) userSeekBuffering = false
                 isEnded = state == Player.STATE_ENDED
                 isBuffering = state == Player.STATE_BUFFERING || (state == Player.STATE_IDLE && exoError == null)
-                if (isEnded && !looksLikePlaceholder(realPositionMs(), expectedRuntimeMs) && !stoppedTooEarly(realPositionMs(), expectedRuntimeMs)) {
-                    onReportRealDuration(realPositionMs() / 1000.0)
-                    onMarkRealWatchComplete()
+                if (isEnded) {
+                    val posMs = realPositionMs()
+                    val isPlaceholder = looksLikePlaceholder(posMs, expectedRuntimeMs) ||
+                        stoppedTooEarly(posMs, expectedRuntimeMs) ||
+                        placeholderWatch.reported
+                    if (!isPlaceholder) {
+                        currentOnReportRealDuration(posMs / 1000.0)
+                        currentOnMarkRealWatchComplete()
+                        if (shouldReportStopOnEnd(hasReportedStart || hasEverReportedStart, hasReportedStop, isPlaceholder = false)) {
+                            hasReportedStop = true
+                            hasEverReportedStart = false
+                            currentOnReportStopped(0L)
+                        }
+                    }
                 }
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -776,8 +827,9 @@ internal fun PlayerSurface(
                     seekedToResume = true
                     player.seekTo(startPositionTicks / TICKS_PER_MS)
                 }
-                if (!hasReportedStart && isPlaying && (realPositionMs() > 0 || player.currentPosition > 0)) {
+                if (!hasReportedStart && isPlaying && !isBackgrounded && !isEnded && (realPositionMs() > 0 || player.currentPosition > 0)) {
                     hasReportedStart = true
+                    hasReportedStop = false
                     hasEverReportedStart = true
                     onReportStart(realPositionMs() * TICKS_PER_MS)
                     onPlaybackStarted()
@@ -900,7 +952,7 @@ internal fun PlayerSurface(
     LaunchedEffect(player) {
         while (isActive) {
             delay(PROGRESS_REPORT_INTERVAL_MS)
-            if (hasReportedStart) {
+            if (shouldReportProgress(hasReportedStart, hasReportedStop, isEnded, isBackgrounded)) {
                 onReportProgress(realPositionMs() * TICKS_PER_MS, !player.isPlaying)
             }
         }
@@ -913,7 +965,7 @@ internal fun PlayerSurface(
         }
     }
 
-    val pausedByViewer = pauseInfo != null && hasReportedStart && !playWhenReadyState && !showResumePrompt && !isEnded
+    val pausedByViewer = pauseInfo != null && hasReportedStart && !playWhenReadyState && !showResumePrompt && !isEnded && !isBackgrounded
     val menuOpen = showSubtitleMenu || showSpeedMenu || showSleepMenu || showAudioMenu || showSourcePanel || showEpisodesPanel || showReactMenu
     fun closeOpenMenu() {
         when {

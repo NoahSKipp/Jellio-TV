@@ -132,6 +132,7 @@ fun PlayerScreen(
                 onUpNextShown = { viewModel.preloadUpNextSources(session) },
                 onReportProgress = { positionTicks, paused -> viewModel.reportProgress(positionTicks, paused) },
                 onReportStopped = { viewModel.reportStopped(it) },
+                hasCreditedRealWatch = uiState.hasCreditedRealWatch,
                 onMarkRealWatchComplete = { viewModel.markRealWatchComplete() },
                 onReportRealDuration = { seconds -> viewModel.reportRealDurationIfUseful(seconds) },
                 onSelectSubtitle = { track, positionTicks ->
