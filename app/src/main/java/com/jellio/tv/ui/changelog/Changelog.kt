@@ -104,6 +104,15 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "1.7.1",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.7.1",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.PlayCircle, "Clean Session Stop on End and Standby", "Playback now stops reporting as soon as a title finishes or when your TV goes into standby, preventing stale sessions from waking up later and counting as phantom rewatches. Resuming after standby starts a fresh session cleanly."),
+            ChangelogFeature(Icons.Filled.Key, "More Reliable Saved Sign-In Checks", "Saved sign-ins now check credentials using the Authorization header only, retry once on a dropped connection, and report network errors more clearly."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.7.0",
         title = "What's New in Jellio TV",
         subtitle = "Version 1.7.0",
