@@ -71,6 +71,7 @@ private data class SeasonalSpec(
     val title: String,
     val genres: List<String>,
     val searchTerms: List<String>,
+    val tmdbKeyword: String,
 )
 
 // Matches Jellio Web runtime/seasonalRecommendations.js SEASONS_SPEC:
@@ -80,21 +81,25 @@ private fun seasonsSpec(): Map<String, SeasonalSpec> = mapOf(
         title = com.jellio.tv.data.i18n.Strings.get("seasons_halloween"),
         genres = listOf("Horror", "Mystery"),
         searchTerms = listOf("Halloween", "Spooky", "Ghost", "Haunted", "Witch", "Vampire", "Zombie"),
+        tmdbKeyword = "Halloween",
     ),
     "christmas" to SeasonalSpec(
         title = com.jellio.tv.data.i18n.Strings.get("seasons_christmas"),
         genres = listOf("Holiday", "Christmas", "Family"),
         searchTerms = listOf("Christmas", "Holiday", "Santa", "Noel", "Xmas"),
+        tmdbKeyword = "Christmas",
     ),
     "newyear" to SeasonalSpec(
         title = com.jellio.tv.data.i18n.Strings.get("seasons_newyear"),
         genres = listOf("Comedy", "Music", "Musical"),
         searchTerms = listOf("New Year", "Countdown", "Celebration", "Party"),
+        tmdbKeyword = "New Year's Eve",
     ),
     "valentine" to SeasonalSpec(
         title = com.jellio.tv.data.i18n.Strings.get("seasons_valentine"),
         genres = listOf("Romance"),
         searchTerms = listOf("Valentine", "Love", "Romance", "Romantic"),
+        tmdbKeyword = "Valentine's Day",
     ),
 )
 
@@ -338,9 +343,28 @@ class HomeViewModel @Inject constructor(
                     val seasons = seasonsSpec()
                     val seasonalDeferred = if (activeTheme != null && seasons.containsKey(activeTheme)) {
                         val spec = seasons.getValue(activeTheme)
-                        async {
+                        val libraryPart = async {
                             orNullOnFailure { repository.getSeasonalItems(session.userId, spec.genres, spec.searchTerms, 60) }
-                                ?.let { spec.title to it }
+                        }
+                        val virtualPart = async {
+                            orNullOnFailure { repository.getGenreItems(session.userId, null, "Movie,Series", spec.tmdbKeyword, 60) }
+                        }
+                        async {
+                            val library = libraryPart.await()
+                            val virtual = virtualPart.await()
+                            if (library == null && virtual == null) {
+                                null
+                            } else {
+                                spec.title to mergeSeasonalItems(
+                                    library = library.orEmpty(),
+                                    virtual = virtual.orEmpty(),
+                                    exclude = emptySet(),
+                                    limit = Int.MAX_VALUE,
+                                    id = { it.Id },
+                                    tmdb = { it.ProviderIds?.get("Tmdb") ?: it.ProviderIds?.get("tmdb") },
+                                    played = { it.UserData?.Played == true },
+                                )
+                            }
                         }
                     } else {
                         null
@@ -521,10 +545,18 @@ class HomeViewModel @Inject constructor(
                                 publish()
                                 return@async
                             }
-                            val eligible = rawItems.filter { it.UserData?.Played != true && !recExclude.contains(it.Id) }
+                            val eligible = mergeSeasonalItems(
+                                library = rawItems,
+                                virtual = emptyList(),
+                                exclude = recExclude,
+                                limit = 24,
+                                id = { it.Id },
+                                tmdb = { it.ProviderIds?.get("Tmdb") ?: it.ProviderIds?.get("tmdb") },
+                                played = { it.UserData?.Played == true },
+                            )
                             eligible.forEach { recExclude.add(it.Id) }
                             if (eligible.isNotEmpty()) {
-                                seasonalSection = HomeSection(title = title, items = eligible.take(24), key = "seasonal:$activeTheme")
+                                seasonalSection = HomeSection(title = title, items = eligible, key = "seasonal:$activeTheme")
                                 publish()
                             }
                         }
