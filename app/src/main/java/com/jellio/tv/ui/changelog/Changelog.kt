@@ -104,6 +104,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "1.8.0",
+        title = "What's New in Jellio TV",
+        subtitle = "Version 1.8.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.AutoAwesome, "TMDB Titles in the Seasonal Row", "The seasonal row on Home now merges matching titles from your library with seasonal TMDB picks, so the row stays populated even when your library has few matches."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.7.1",
         title = "What's New in Jellio TV",
         subtitle = "Version 1.7.1",
